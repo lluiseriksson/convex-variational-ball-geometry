@@ -74,7 +74,7 @@ def make_figures() -> None:
     ax1.annotate(
         r"Exact $\delta_c = \frac{2\sqrt{\kappa}}{\kappa+1}$",
         xy=(dc, 1.0),
-        xytext=(0.24, 0.88),
+        xytext=(0.20, 0.935),
         arrowprops=dict(arrowstyle="->", color="#0B5394", lw=0.9),
         fontsize=8.2,
         color="#0B5394",
@@ -158,7 +158,7 @@ def make_figures() -> None:
     ax2.annotate(
         r"Phase transition $\eta_{\mathrm{crit}}$",
         xy=(eta_crit * L5, 1.0),
-        xytext=(1.36, 1.24),
+        xytext=(1.18, 2.05),
         arrowprops=dict(arrowstyle="->", color="#0B5394", lw=0.9),
         fontsize=8.0,
         color="#0B5394",
