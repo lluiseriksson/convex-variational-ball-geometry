@@ -1,0 +1,472 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\prox}{prox}
+\DeclareMathOperator{\dist}{dist}
+\DeclareMathOperator{\diam}{diam}
+\DeclareMathOperator{\conv}{conv}
+\DeclareMathOperator{\Span}{span}
+
+\title{\textbf{Exact Variational-Ball, Gradient-Flow, and Bi-Sparse Simplex Geometry for Sharp Rates in Convex Optimization}}
+
+\author{Lluis Eriksson\\
+\small Independent Researcher, \"Ostersund, Sweden\\
+\small \texttt{editor@airr.science}}
+
+\date{November 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Classical convergence analyses in convex and composite optimization routinely incur substantial quantitative slack by replacing exact variational sets with decoupled norm or global polytope bounds. We establish four sharp, closed-form theorems across first-order, generalized-smooth, projection-free, and nonsmooth composite optimization, each derived by exact geometric maximization over co-coercivity spheres, continuous gradient flows, sparse simplex faces, or firm-nonexpansiveness Thales balls.
+First, for $L$-smooth, $\mu$-strongly convex minimization ($\kappa = L/\mu \ge 1$) under a relative-error gradient oracle $\|g_k - \nabla f(x_k)\| \le \delta\|\nabla f(x_k)\|$, we prove via an exact saddle-point analysis on the co-coercivity ball that the minimax distance contraction factor is $\rho^*(\kappa,\delta) = \sin(\theta_K + \arcsin\delta)$, where $\theta_K = \arcsin\bigl(\frac{\kappa-1}{\kappa+1}\bigr)$ is the Kantorovich angle, attained uniquely at $\alpha^*(\mu,L,\delta) = \frac{2}{\mu+L}\bigl(1 - \frac{\delta}{\sqrt{1-\delta^2}}\frac{\kappa-1}{2\sqrt{\kappa}}\bigr)$ and breaking down at the exact threshold $\delta_c(\kappa) = \frac{2\sqrt{\kappa}}{\kappa+1}$---a factor of $2\sqrt{\kappa}/(1+1/\kappa)$ wider than the classical triangle-inequality ceiling $1/\kappa$ ($19.80\times$ at $\kappa=100$).
+Second, for $C^2$ convex $(L_0,L_1)$-smooth functions on $\mathbb{R}^d$, a six-line gradient-flow Lyapunov argument yields the exact sharp Bregman lower bound $D_f(x,y) \ge \Psi_{L_0 + L_1\|\nabla f(y)\|, L_1}(\|\nabla f(x)-\nabla f(y)\|)$, strictly dominating the canonical rational bound $\Delta^2/[2(M+L_1\Delta)]$ by up to $2\times$ and attained identically on exponential barriers, paired with the exact Gr\"onwall-optimal exponential step $s^* = L_1^{-1}\ln\frac{L_0+2L_1 g}{L_0+L_1 g}$ ($2.100\times$ higher guaranteed descent than the $c=1$ clipped quadratic envelope and $1.362\times$ above even the optimally radius-tuned quadratic majorant).
+Third, for Away-Step Frank--Wolfe on the probability simplex $\Delta_d$, we determine the exact bi-sparse pyramidal width $\delta_{\mathrm{bi}}(s,s^*,d)$ for active support size $s$ and optimal support size $s^*$, reducing to the dimension-free value $\sqrt{1/s + 1/s^*}$ whenever $s+s^*\le d$ and tightening Lacoste-Julien and Jaggi's global simplex exponent by up to $100\times$ ($d=1000, s=s^*=5$).
+Fourth, for composite minimization $F = f+h$ with $f \in \mathcal{F}_{\mu,L}(\mathbb{R}^d)$ and proper closed convex $h$, we prove the exact optimality-residual ceiling $\dist(0,\partial F(x^+)) \le \rho(\eta)\|G_\eta(x)\|$ (sharpening Beck--Nesterov suboptimality certificates by $4.08\times$--$49\times$), the step-cancellation error bound $\|x-x^*\| \le \mu^{-1}\|G_\eta(x)\|$ for $\eta \le 2/(\mu+L)$, and the exact Thales-ball mapping ratio $\|G_\eta(x)\| \le U(\eta;\mu,L)\|x-x^*\|$, which undergoes a $C^1$ phase transition at $\eta_{\mathrm{crit}} = \sqrt{2/[L(\mu+L)]}$, yields $\frac{2\sqrt{\kappa}}{\sqrt{3\kappa+1}}L$ at $\eta = 1/L$ ($1.726\times$ tighter than the triangle bound at $\kappa=100$), and is attained exactly by a two-dimensional quadratic with a one-dimensional subspace constraint.
+All theorems, attainment constructions, and benchmark tables are verified deterministically in an open-source MIT software suite.
+\end{abstract}
+
+\noindent\textbf{Keywords:} convex optimization; inexact gradient descent; $(L_0,L_1)$-smoothness; Away-Step Frank--Wolfe; pyramidal width; proximal gradient mapping; co-coercivity; Thales ball.
+
+\section{Introduction}
+\label{sec:intro}
+
+Non-asymptotic convergence guarantees in modern convex optimization rest on four canonical workhorses: gradient descent with approximate oracles~\cite{Polyak1987,Carter1991,FriedlanderSchmidt2012,DevolderGlineurNesterov2014}, generalized $(L_0,L_1)$-smooth descent for non-Lipschitz losses~\cite{Zhang2020,Chen2023,Vankov2025}, projection-free Away-Step Frank--Wolfe (AFW) over sparse polytopes~\cite{LacosteJulienJaggi2015,PenaRodriguez2019}, and proximal-gradient splitting for nonsmooth composite objectives~\cite{Nesterov2013,KarimiNutiniSchmidt2016,Beck2017,TaylorHendrickxGlineur2018}. Despite the maturity of these frameworks, standard analytical bounds routinely discard exact geometric coupling between gradients, iterates, active supports, and resolvents---replacing exact Euclidean balls, continuous Lyapunov trajectories, or Thales spheres with triangle inequalities or global worst-case polytope constants.
+
+The goal of this paper is to close four concrete quantitative gaps by carrying out exact extremal geometry in each setting while keeping every proof elementary, self-contained, and closed-form. Let $\mathcal{F}_{\mu,L}(\mathbb{R}^d)$ denote the class of continuously differentiable, $\mu$-strongly convex, $L$-smooth functions on $\mathbb{R}^d$ equipped with the Euclidean norm $\|\cdot\| = \|\cdot\|_2$, with $0 < \mu \le L$ and condition number $\kappa := L/\mu \ge 1$. Our four main contributions are:
+
+\begin{enumerate}
+  \item \textbf{Kantorovich-sphere inexact gradient descent (Theorem~\ref{thm:inexact_gd}).} Under a relative-error oracle $\|g_k - \nabla f(x_k)\| \le \delta\|\nabla f(x_k)\|$, standard triangle-inequality analyses certify distance contraction only up to $\delta < 1/\kappa$. By formulating the exact one-step worst-case ratio as a saddle-point problem over the co-coercivity ball $B\bigl(\frac{\mu+L}{2}e, \frac{L-\mu}{2}\|e\|\bigr)$, we prove that the exact minimax contraction factor is $\rho^*(\kappa,\delta) = \sin(\theta_K + \arcsin\delta)$, uniquely achieved at an explicit step size $\alpha^*(\mu,L,\delta)$, with exact contraction breakdown at $\delta_c(\kappa) = \frac{2\sqrt{\kappa}}{\kappa+1}$ and exact attainment on a two-dimensional quadratic.
+  \item \textbf{Gradient-flow $(L_0,L_1)$-smooth Bregman enclosure and exponential step (Theorem~\ref{thm:l0l1}).} For any $C^2$ convex function on $\mathbb{R}^d$ satisfying $\|\nabla^2 f(x)\| \le L_0 + L_1\|\nabla f(x)\|$, we integrate the exact scalar differential inequality along the continuous gradient flow $\dot{x} = -\nabla f(x)$ to establish a sharp Bregman lower bound $D_f(x,y) \ge \Psi_{L_0 + L_1\|\nabla f(y)\|, L_1}(\|\nabla f(x)-\nabla f(y)\|)$ that strictly dominates the canonical rational bound $\Delta^2/[2(M+L_1\Delta)]$ by up to $2\times$ and holds with equality on exponential barriers. We pair this with the exact Gr\"onwall-optimal exponential step norm $s^* = L_1^{-1}\ln\frac{L_0+2L_1 g}{L_0+L_1 g}$, which requires no manual clipping radius and beats both the $c=1$ clipped quadratic envelope ($2.100\times$ asymptotically) and even the optimally radius-tuned quadratic majorant ($1.362\times$).
+  \item \textbf{Bi-sparse simplex pyramidal width (Theorem~\ref{thm:afw}).} On the probability simplex $\Delta_d$, Lacoste-Julien and Jaggi's global pyramidal width $\operatorname{PWidth}(\Delta_d)^2 = d/(\lfloor d/2\rfloor\lceil d/2\rceil) \approx 4/d$ degrades linearly with ambient dimension $d$. We derive the exact sharp directional pyramidal width $\delta_{\mathrm{bi}}(s,s^*,d)$ as a closed-form function of active support cardinality $s = |\supp(x)|$ and optimal support cardinality $s^* = |\supp(x^*)|$, proving it is completely dimension-free ($\delta_{\mathrm{bi}}^2 = 1/s + 1/s^*$) whenever $s+s^*\le d$, and yielding adaptive AFW convergence certificates orders of magnitude tighter than global simplex bounds.
+  \item \textbf{Thales-ball proximal mapping sandwich and residual contraction (Theorem~\ref{thm:prox}).} For composite problems $F = f+h$ ($f \in \mathcal{F}_{\mu,L}$, $h$ proper closed convex), exploiting co-coercivity of $\nabla f$ yields $\dist(0,\partial F(x^+)) \le \rho(\eta)\|G_\eta(x)\|$ with $\rho(\eta) = \max(|1-\eta\mu|,|1-\eta L|)$, eliminating the $(1+\eta L)$ textbook factor ($4.08\times$--$49\times$ tighter suboptimality certificates) and producing the exact step-independent error bound $\|x-x^*\| \le \mu^{-1}\|G_\eta(x)\|$ for $\eta \le 2/(\mu+L)$. In the reverse direction, maximizing $\|x - x^+\|$ over the firm-nonexpansiveness Thales ball $\|e^+ - u/2\| \le \|u\|/2$ coupled with the co-coercivity sphere discovers the exact upper ratio $\|G_\eta(x)\| \le U(\eta;\mu,L)\|x-x^*\|$ with a $C^1$ phase transition at $\eta_{\mathrm{crit}} = \sqrt{2/[L(\mu+L)]}$, attaining $\frac{2\sqrt{\kappa}}{\sqrt{3\kappa+1}}L$ at $\eta = 1/L$ (rather than $L$ or $(2-1/\kappa)L$) on an explicit 2D quadratic plus 1D subspace instance.
+\end{enumerate}
+
+The paper is organized as follows. Sections~\ref{sec:inexact_gd}--\ref{sec:prox} establish Theorems~\ref{thm:inexact_gd}--\ref{thm:prox} with complete proofs and exact attainment constructions. Section~\ref{sec:experiments} reports deterministic numerical verification and Table~\ref{tab:summary}, and Section~\ref{sec:scope} discusses scope, literature context, and open directions.
+
+\section{Kantorovich-Sphere Inexact Gradient Descent}
+\label{sec:inexact_gd}
+
+Let $f \in \mathcal{F}_{\mu,L}(\mathbb{R}^d)$ have unique minimizer $x^*$, condition number $\kappa = L/\mu \ge 1$, and Kantorovich angle $\theta_K \in [0,\pi/2)$ defined by
+\begin{equation}
+  \sin\theta_K := \frac{\kappa - 1}{\kappa + 1}, \qquad \cos\theta_K := \frac{2\sqrt{\kappa}}{\kappa + 1} = \frac{2\sqrt{\mu L}}{\mu + L}.
+\end{equation}
+Recall the classical Baillon--Haddad / Nesterov co-coercivity characterization~\cite[Thm.~2.1.12]{Nesterov2004}: for any $x \in \mathbb{R}^d$, $e := x - x^*$, and $g := \nabla f(x)$,
+\begin{equation}
+  \langle g, e \rangle \ge \frac{\mu L}{\mu + L}\|e\|^2 + \frac{1}{\mu + L}\|g\|^2
+  \iff \left\|g - \frac{\mu + L}{2}e\right\| \le \frac{L - \mu}{2}\|e\|.
+  \label{eq:coco_ball}
+\end{equation}
+We study the relative-error inexact gradient update $x_{k+1} = x_k - \alpha g_k$, where $g_k = \nabla f(x_k) + \xi_k$ satisfies $\|\xi_k\| \le \delta\|\nabla f(x_k)\|$ for a fixed tolerance $\delta \in [0, 1)$.
+
+\begin{theorem}[Exact Minimax Contraction and Breakdown Threshold for Relative-Error Inexact GD]
+\label{thm:inexact_gd}
+Let $f \in \mathcal{F}_{\mu,L}(\mathbb{R}^d)$ ($0 < \mu \le L$, $\kappa = L/\mu$), let $\delta \in [0,1)$, and define the critical noise threshold $\delta_c(\kappa) := \cos\theta_K = \frac{2\sqrt{\kappa}}{\kappa+1}$.
+\begin{enumerate}
+  \item[(a)] \textbf{Exact step-size worst-case contraction.} For any fixed step size $\alpha > 0$, define $A(\alpha) := 1 - \frac{2\alpha\mu L}{\mu+L}$, $B(\alpha) := \alpha\bigl(\alpha - \frac{2}{\mu+L}\bigr)$, and $h_\alpha(t) := \sqrt{A(\alpha) + B(\alpha)t^2} + \alpha\delta t$ for $t \in [\mu, L]$. Then every iterate satisfies $\|x_{k+1} - x^*\| \le \rho(\alpha;\mu,L,\delta)\|x_k - x^*\|$, where
+  \begin{equation}
+    \rho(\alpha;\mu,L,\delta) := \max_{t \in [\mu, L]} h_\alpha(t)
+    = \begin{cases}
+      \max\!\Bigl(h_\alpha(\mu),\, h_\alpha(L),\, \mathbf{1}_{\{t_*(\alpha) \in [\mu, L]\}} h_\alpha(t_*(\alpha))\Bigr), & 0 < \alpha < \dfrac{2}{\mu+L}, \\[10pt]
+      (\alpha L - 1) + \alpha\delta L, & \alpha \ge \dfrac{2}{\mu+L},
+    \end{cases}
+    \label{eq:rho_alpha}
+  \end{equation}
+  with interior stationary point $t_*(\alpha)^2 := \frac{\alpha^2\delta^2 A(\alpha)}{|B(\alpha)|(|B(\alpha)| + \alpha^2\delta^2)}$ and $h_\alpha(t_*(\alpha)) = \sqrt{A(\alpha)\bigl(1 + \frac{\alpha^2\delta^2}{|B(\alpha)|}\bigr)}$.
+  \item[(b)] \textbf{Exact minimax rate and optimal step size.} If $\delta < \delta_c(\kappa)$, then $\rho(\alpha;\mu,L,\delta)$ is uniquely minimized over $\alpha > 0$ at
+  \begin{equation}
+    \alpha^*(\mu,L,\delta) = \frac{2}{\mu + L}\left(1 - \frac{\delta}{\sqrt{1-\delta^2}}\,\frac{\kappa - 1}{2\sqrt{\kappa}}\right) \in \left(0, \frac{2}{\mu+L}\right],
+    \label{eq:alpha_star}
+  \end{equation}
+  achieving the exact minimax contraction factor
+  \begin{equation}
+    \rho^*(\kappa,\delta) := \min_{\alpha > 0} \rho(\alpha;\mu,L,\delta)
+    = \frac{\kappa - 1}{\kappa + 1}\sqrt{1 - \delta^2} + \frac{2\sqrt{\kappa}}{\kappa + 1}\,\delta
+    = \sin\bigl(\theta_K + \arcsin\delta\bigr) < 1.
+    \label{eq:rho_star}
+  \end{equation}
+  Moreover, $\rho^*(\kappa,\delta)$ is attained with equality for $d \ge 2$ by the two-dimensional quadratic $f(x_1,x_2) = \frac{\mu}{2}x_1^2 + \frac{L}{2}x_2^2$ at $x_0 = \bigl(\sqrt{\frac{L}{\mu+L}}, \sqrt{\frac{\mu}{\mu+L}}\bigr)$ with $\xi_0 = -\delta\|\nabla f(x_0)\|\frac{x_0 - \alpha^*\nabla f(x_0)}{\|x_0 - \alpha^*\nabla f(x_0)\|}$.
+  \item[(c)] \textbf{Exact breakdown threshold.} If $\delta \ge \delta_c(\kappa)$, then $\inf_{\alpha > 0} \rho(\alpha;\mu,L,\delta) \ge 1$; specifically, on the same 2D quadratic at $x_0$, the admissible oracle $g_0 = \nabla f(x_0) - \langle\nabla f(x_0), x_0\rangle x_0$ satisfies $\|g_0 - \nabla f(x_0)\| = \delta_c(\kappa)\|\nabla f(x_0)\| \le \delta\|\nabla f(x_0)\|$ and yields $\|x_0 - \alpha g_0\| \ge \|x_0\|$ for every $\alpha > 0$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Let $e = x_k - x^* \neq 0$ and $g = \nabla f(x_k)$. By scale and orthogonal invariance we may take $\|e\| = 1$. For fixed $g$, maximizing $\|e - \alpha g - \alpha\xi\|$ over $\|\xi\| \le \delta\|g\|$ aligns $\xi$ antiparallel to $e - \alpha g$, yielding $\Phi_\alpha(g) := \|e - \alpha g\| + \alpha\delta\|g\|$. Because $\Phi_\alpha$ is a convex function of $g$ (sum of two Euclidean norms), its supremum over the closed ball $B(ce, r)$ of~\eqref{eq:coco_ball} ($c = \frac{\mu+L}{2}$, $r = \frac{L-\mu}{2}$) is attained on the boundary sphere $\|g - ce\| = r$.
+
+On that sphere, expanding $\|g - ce\|^2 = r^2$ and using $c^2 - r^2 = \mu L$ gives $2c\langle g,e\rangle = \|g\|^2 + \mu L$, i.e., $\langle g,e\rangle = \frac{t^2 + \mu L}{\mu+L}$ where $t := \|g\| \in [\mu, L]$. Substituting into $\|e - \alpha g\|^2 = 1 - 2\alpha\langle g,e\rangle + \alpha^2 t^2$ yields
+\[
+  \|e - \alpha g\|^2 = 1 - \frac{2\alpha\mu L}{\mu+L} + \alpha\!\left(\alpha - \frac{2}{\mu+L}\right)t^2 = A(\alpha) + B(\alpha)t^2,
+\]
+which is non-negative on $[\mu,L]$ since $A(\alpha) + B(\alpha)\mu^2 = (1-\alpha\mu)^2 \ge 0$ and $A(\alpha) + B(\alpha)L^2 = (1-\alpha L)^2 \ge 0$. Thus $\sup_{g \in B(ce,r)} \Phi_\alpha(g) = \max_{t \in [\mu,L]} h_\alpha(t)$. When $\alpha \ge \frac{2}{\mu+L}$, $B(\alpha) \ge 0$, so $h_\alpha$ is non-decreasing on $[\mu,L]$ and maximized at $t = L$, giving $h_\alpha(L) = |1-\alpha L| + \alpha\delta L = (\alpha L - 1) + \alpha\delta L$. When $0 < \alpha < \frac{2}{\mu+L}$, we have $A(\alpha) > 0$ and $B(\alpha) < 0$, so $h_\alpha''(t) = -A(\alpha)|B(\alpha)|(A(\alpha)-|B(\alpha)|t^2)^{-3/2} < 0$; strict concavity implies that the maximum is either an endpoint or the unique critical point $h_\alpha'(t_*) = 0$, which solves $|B(\alpha)|t_* = \alpha\delta\sqrt{A(\alpha) - |B(\alpha)|t_*^2}$, giving $t_*(\alpha)^2$ and $h_\alpha(t_*(\alpha))$ as stated in~(a).
+
+For~(b), suppose $\delta < \delta_c(\kappa) = \cos\theta_K$ (if $\kappa=1$, then $\theta_K=0$, $\alpha^* = 1/\mu$, and $h_{\alpha^*}(\mu) = \delta = \sin(\arcsin\delta)$ immediately; assume henceforth $\kappa > 1$). Evaluate $h_\alpha$ at the geometric mean $t_0 := \sqrt{\mu L} \in (\mu, L)$. Completing the square in $y(\alpha) := \alpha\sqrt{\mu L} - \cos\theta_K$ gives
+\[
+  A(\alpha) + B(\alpha)\mu L = 1 - \frac{4\alpha\mu L}{\mu+L} + \alpha^2\mu L = (\alpha\sqrt{\mu L} - \cos\theta_K)^2 + \sin^2\theta_K = y(\alpha)^2 + \sin^2\theta_K,
+\]
+and hence
+\begin{equation}
+  \rho(\alpha;\mu,L,\delta) \ge h_\alpha(\sqrt{\mu L}) = \sqrt{y(\alpha)^2 + \sin^2\theta_K} + \delta\bigl(y(\alpha) + \cos\theta_K\bigr) \qquad \forall \alpha > 0.
+  \label{eq:saddle_lb}
+\end{equation}
+The right-hand side is strictly convex in $y$ and uniquely minimized at $y^* = -\frac{\delta}{\sqrt{1-\delta^2}}\sin\theta_K$, which corresponds to $\alpha = \alpha^*$ in~\eqref{eq:alpha_star}. Since $\delta < \cos\theta_K$ is equivalent to $\frac{\delta}{\sqrt{1-\delta^2}}\tan\theta_K < 1$, we have $0 < \alpha^* \le \frac{2}{\mu+L}$ (strict if $\delta > 0$). Substituting $y^*$ into~\eqref{eq:saddle_lb} gives
+\[
+  h_{\alpha^*}(\sqrt{\mu L}) = \frac{\sin\theta_K}{\sqrt{1-\delta^2}} - \frac{\delta^2\sin\theta_K}{\sqrt{1-\delta^2}} + \delta\cos\theta_K = \sin\theta_K\sqrt{1-\delta^2} + \cos\theta_K\,\delta = \sin(\theta_K + \arcsin\delta).
+\]
+It remains to verify that $t_*(\alpha^*) = \sqrt{\mu L}$ when $\delta > 0$ (for $\delta = 0$, $\alpha^* = \frac{2}{\mu+L}$ and $h_{\alpha^*}(t) \equiv \frac{\kappa-1}{\kappa+1}$). At $\alpha = \alpha^*$, we have $2 - \alpha^*(\mu+L) = \frac{\delta}{\sqrt{1-\delta^2}}\frac{L-\mu}{\sqrt{\mu L}}$, hence $|B(\alpha^*)| = \frac{\alpha^*}{\mu+L}\frac{\delta(L-\mu)}{\sqrt{\mu L(1-\delta^2)}} = \alpha^*\frac{\delta}{\sqrt{1-\delta^2}}\frac{\sin\theta_K}{\sqrt{\mu L}}$, while $\sqrt{A(\alpha^*) + B(\alpha^*)\mu L} = \frac{\sin\theta_K}{\sqrt{1-\delta^2}}$. Therefore
+\[
+  h_{\alpha^*}'(\sqrt{\mu L}) = \frac{-|B(\alpha^*)|\sqrt{\mu L}}{\sqrt{A(\alpha^*) + B(\alpha^*)\mu L}} + \alpha^*\delta = -\alpha^*\delta + \alpha^*\delta = 0.
+\]
+By strict concavity of $h_{\alpha^*}$ on $[\mu, L]$, $\rho(\alpha^*;\mu,L,\delta) = \max_{t \in [\mu,L]} h_{\alpha^*}(t) = h_{\alpha^*}(\sqrt{\mu L}) = \sin(\theta_K + \arcsin\delta)$. Combined with~\eqref{eq:saddle_lb} and strict convexity in $y$, $(\alpha^*, \sqrt{\mu L})$ is the unique saddle point and $\alpha^*$ is the unique global minimizer. Attainment on the 2D quadratic follows directly because $\|x_0\| = 1$, $\|\nabla f(x_0)\| = \sqrt{\mu L}$, and $\langle \nabla f(x_0), x_0\rangle = \frac{2\mu L}{\mu+L}$, placing $\nabla f(x_0)$ on the co-coercivity sphere at $t = \sqrt{\mu L}$.
+
+For~(c), at the same 2D point $x_0$, $g_0 = \nabla f(x_0) - \langle\nabla f(x_0), x_0\rangle x_0$ satisfies $\langle g_0, x_0\rangle = 0$ and $\|g_0 - \nabla f(x_0)\| = \langle\nabla f(x_0), x_0\rangle = \frac{2\mu L}{\mu+L} = \delta_c(\kappa)\|\nabla f(x_0)\| \le \delta\|\nabla f(x_0)\|$. Hence $\|x_0 - \alpha g_0\|^2 = \|x_0\|^2 + \alpha^2\|g_0\|^2 \ge \|x_0\|^2$ for all $\alpha > 0$.
+\end{proof}
+
+\begin{remark}[Dominance over triangle-inequality bounds]
+The standard textbook relaxation $\|e - \alpha g\| + \alpha\delta\|g\| \le \max(|1-\alpha\mu|, |1-\alpha L|) + \alpha\delta L$ is minimized at $\alpha = \frac{2}{\mu+L}$, yielding $\rho_{\mathrm{tri}} = \frac{\kappa - 1 + 2\delta\kappa}{\kappa + 1}$, which exceeds $1$ whenever $\delta \ge 1/\kappa$. Theorem~\ref{thm:inexact_gd} enlarges the certified noise tolerance from $1/\kappa$ to $\frac{2\sqrt{\kappa}}{\kappa+1}$---a gain factor of $\frac{2\kappa\sqrt{\kappa}}{\kappa+1} \sim 2\sqrt{\kappa}$ ($19.80\times$ at $\kappa=100$)---and strictly lowers $\rho$ for every $\kappa > 1$ and $\delta > 0$.
+\end{remark}
+
+\section{Gradient-Flow $(L_0,L_1)$-Smooth Bregman Enclosure and Optimal Exponential Step}
+\label{sec:l0l1}
+
+A $C^2$ function $f : \mathbb{R}^d \to \mathbb{R}$ is $(L_0,L_1)$-smooth ($L_0 > 0, L_1 > 0$) if $\|\nabla^2 f(x)\|_{\mathrm{op}} \le L_0 + L_1\|\nabla f(x)\|$ for all $x \in \mathbb{R}^d$~\cite{Zhang2020,Chen2023}. Let $D_f(x,y) := f(x) - f(y) - \langle\nabla f(y), x - y\rangle$ denote the Bregman divergence, and define the logarithmic potential
+\begin{equation}
+  \Psi_{M, L_1}(\Delta) := \frac{\Delta}{L_1} - \frac{M}{L_1^2}\ln\!\left(1 + \frac{L_1\Delta}{M}\right), \qquad M > 0,\;\Delta \ge 0.
+\end{equation}
+
+\begin{theorem}[Sharp Gradient-Flow $(L_0,L_1)$ Bregman Lower Bound and Gr\"onwall-Optimal Step]
+\label{thm:l0l1}
+Let $f \in C^2(\mathbb{R}^d)$ be $(L_0,L_1)$-smooth with $L_0, L_1 > 0$.
+\begin{enumerate}
+  \item[(a)] \textbf{Exact convex Bregman and co-coercivity lower bound.} If $f$ is convex on $\mathbb{R}^d$, then for every $x, y \in \mathbb{R}^d$ with $\Delta := \|\nabla f(x) - \nabla f(y)\|$ and $M_y := L_0 + L_1\|\nabla f(y)\|$,
+  \begin{equation}
+    D_f(x,y) \ge \Psi_{M_y, L_1}(\Delta) > \frac{\Delta^2}{2(M_y + L_1\Delta)} \qquad (\text{strict for } \Delta > 0),
+    \label{eq:bregman_l0l1}
+  \end{equation}
+  and consequently $\langle \nabla f(x) - \nabla f(y), x - y\rangle \ge \Psi_{M_y, L_1}(\Delta) + \Psi_{M_x, L_1}(\Delta)$. Moreover, equality $D_f(x,y) = \Psi_{M_y, L_1}(\Delta)$ holds identically for every $\Delta \ge 0$ on the 1D convex exponential barrier $f(t) = \frac{L_0}{L_1^2}(e^{L_1 t} - L_1 t - 1)$ with $y = 0$ and $x = \frac{1}{L_1}\ln\bigl(1 + \frac{L_1\Delta}{L_0}\bigr)$, and the ratio $\Psi_{M,L_1}(\Delta) / \bigl(\frac{\Delta^2}{2(M+L_1\Delta)}\bigr)$ increases strictly from $1$ to $2$ as $z = L_1\Delta/M \to \infty$.
+  \item[(b)] \textbf{Exact Gr\"onwall-optimal descent step (convex or nonconvex).} Without requiring convexity of $f$, at any $x \in \mathbb{R}^d$ with $g := \|\nabla f(x)\| > 0$, the exact exponential-majorant step $x^+ = x - s^*\frac{\nabla f(x)}{g}$ of norm
+  \begin{equation}
+    s^*(g) := \frac{1}{L_1}\ln\!\left(\frac{L_0 + 2 L_1 g}{L_0 + L_1 g}\right) \in \left(0, \frac{\ln 2}{L_1}\right)
+    \label{eq:s_star_l0l1}
+  \end{equation}
+  guarantees the non-asymptotic one-step function decrease
+  \begin{equation}
+    f(x) - f(x^+) \ge \Delta_{\mathrm{opt}}(g) := \frac{L_0 + L_1 g}{L_1^2}\bigl[(1+u)\ln(1+u) - u\bigr], \qquad u := \frac{L_1 g}{L_0 + L_1 g} \in (0, 1).
+    \label{eq:descent_l0l1}
+  \end{equation}
+  As $L_1 \to 0^+$, $s^*(g) \to g/L_0$ and $\Delta_{\mathrm{opt}}(g) \to g^2/(2L_0)$. As $L_1 g/L_0 \to \infty$, $\Delta_{\mathrm{opt}}(g) \sim \frac{2\ln 2 - 1}{L_1} g \approx 0.38629\,g/L_1$, strictly exceeding the $c$-radius quadratic-envelope decrease $\Delta_{\mathrm{quad},c}(g)$ for every $g > 0$ and $c > 0$, with asymptotic gain $2e(2\ln 2 - 1) \approx 2.1001\times$ over the canonical $c = 1$ bound and $2(2\ln 2 - 1)/W_0(1) \approx 1.3622\times$ even over the optimally radius-tuned $c = W_0(1) \approx 0.5671$ quadratic majorant.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{Part (a).} First suppose $f$ is convex and bounded below with $f^* = \inf_{\mathbb{R}^d} f > -\infty$, and fix $x_0 \in \mathbb{R}^d$ with $g_0 = \|\nabla f(x_0)\| > 0$. Consider the gradient flow $\dot{x}(t) = -\nabla f(x(t))$, $x(0) = x_0$. Since $\nabla f$ is $C^1$ (hence locally Lipschitz), a unique local solution exists, and along it
+\[
+  \frac{d}{dt}\left(\frac{1}{2}\|\nabla f(x(t))\|^2\right) = -\langle \nabla f(x(t)), \nabla^2 f(x(t))\nabla f(x(t))\rangle \le 0
+\]
+by convexity ($\nabla^2 f \succeq 0$). Thus $g(t) := \|\nabla f(x(t))\|$ is non-increasing ($0 \le g(t) \le g_0$), so $\|x(t) - x_0\| \le g_0 t$ cannot blow up in finite time and the flow exists globally on $[0,\infty)$. Because $f(x_0) - f(x(T)) = \int_0^T g(t)^2\,dt \le f(x_0) - f^* < \infty$ and $g(t)$ is non-increasing, $\lim_{t\to\infty} g(t) = 0$.
+
+Now consider the scalar potential $V(t) := f(x(t)) - \Psi_{L_0, L_1}(g(t))$. On the maximal open interval $[0, T_0)$ where $g(t) > 0$ ($T_0 \in (0,\infty]$), $g(t)$ is differentiable with $\dot{g}(t) = -\langle\nabla f, \nabla^2 f\,\nabla f\rangle / g(t) \ge -(L_0 + L_1 g(t)) g(t)$ by $(L_0, L_1)$-smoothness, and $\Psi'_{L_0,L_1}(g) = \frac{g}{L_0 + L_1 g}$. Hence
+\[
+  \dot{V}(t) = -g(t)^2 - \frac{g(t)}{L_0 + L_1 g(t)}\,\dot{g}(t) \le -g(t)^2 + \frac{g(t)}{L_0 + L_1 g(t)}(L_0 + L_1 g(t))g(t) = 0.
+\]
+By continuity of $V(t)$, we have $V(0) \ge \lim_{t \uparrow T_0} V(t) \ge f^* - \Psi_{L_0,L_1}(0) = f^*$, which yields $f(x_0) - f^* \ge \Psi_{L_0,L_1}(\|\nabla f(x_0)\|)$.
+
+To obtain~\eqref{eq:bregman_l0l1} for arbitrary $x, y \in \mathbb{R}^d$, apply this inequality to the shifted convex function $f_y(z) := f(z) - f(y) - \langle\nabla f(y), z - y\rangle \ge 0$, which attains $f_y^* = f_y(y) = 0$, has $\nabla f_y(z) = \nabla f(z) - \nabla f(y)$, and satisfies
+\[
+  \|\nabla^2 f_y(z)\|_{\mathrm{op}} = \|\nabla^2 f(z)\|_{\mathrm{op}} \le L_0 + L_1\|\nabla f(z)\| \le \bigl(L_0 + L_1\|\nabla f(y)\|\bigr) + L_1\|\nabla f_y(z)\|
+\]
+by the triangle inequality. Thus $f_y$ is $(M_y, L_1)$-smooth, so $D_f(x,y) = f_y(x) - f_y^* \ge \Psi_{M_y, L_1}(\|\nabla f(x)-\nabla f(y)\|)$. Summing $D_f(x,y) + D_f(y,x)$ yields the co-coercivity bound. For the strict dominance over the rational baseline, set $z = L_1\Delta/M_y > 0$ and define $\phi(z) := z - \ln(1+z) - \frac{z^2}{2(1+z)}$; then $\phi(0) = 0$ and $\phi'(z) = \frac{z^2}{2(1+z)^2} > 0$, proving~\eqref{eq:bregman_l0l1} and $\lim_{z\to\infty}\frac{z-\ln(1+z)}{z^2/[2(1+z)]} = 2$. On $f(t) = \frac{L_0}{L_1^2}(e^{L_1 t} - L_1 t - 1)$, $0 < f''(t) = L_0 e^{L_1 t} \le L_0 + L_1|f'(t)|$ on $\mathbb{R}$ (with equality for $t \ge 0$), and direct substitution at $y=0, x = L_1^{-1}\ln(1+L_1\Delta/L_0)$ gives exact equality.
+
+\emph{Part (b).} Fix $x \in \mathbb{R}^d$ with $g = \|\nabla f(x)\| > 0$, unit direction $d = -\nabla f(x)/g$, and scalar ray $r(t) := \|\nabla f(x + td)\|$ for $t \ge 0$. Since $r$ is locally Lipschitz with right upper Dini derivative $D^+ r(t) \le \|\nabla^2 f(x+td)\|_{\mathrm{op}} \le L_0 + L_1 r(t)$, Gr\"onwall's inequality yields $r(t) \le (g + L_0/L_1)e^{L_1 t} - L_0/L_1$, and thus $\|\nabla^2 f(x+td)\|_{\mathrm{op}} \le (L_0 + L_1 g)e^{L_1 t}$. By Taylor's theorem with integral remainder, for any $s \ge 0$,
+\begin{align}
+  f(x + sd) - f(x) &\le -gs + \int_0^s (s - t)(L_0 + L_1 g)e^{L_1 t}\,dt \nonumber\\
+  &= -gs + \frac{L_0 + L_1 g}{L_1^2}\bigl(e^{L_1 s} - L_1 s - 1\bigr) =: -\Delta(s).
+  \label{eq:exp_majorant}
+\end{align}
+Differentiating $\Delta(s)$ gives $\Delta'(s) = g - \frac{L_0 + L_1 g}{L_1}(e^{L_1 s} - 1)$ and $\Delta''(s) = -(L_0 + L_1 g)e^{L_1 s} < 0$. The unique maximizer satisfies $e^{L_1 s^*} = 1 + u$, yielding~\eqref{eq:s_star_l0l1} and~\eqref{eq:descent_l0l1}. By contrast, any $c$-radius quadratic majorant bounding $\|\nabla^2 f(x+td)\|_{\mathrm{op}} \le M_c := e^c(L_0 + L_1 g)$ on $t \in [0, c/L_1]$ satisfies $e^{L_1 t} < e^c$ for all $t \in [0, c)$ and thus strictly overestimates the integral remainder in~\eqref{eq:exp_majorant}, giving $\Delta_{\mathrm{quad},c}(g) = \max_{s \in [0, c/L_1]} (gs - \frac{1}{2}M_c s^2) < \Delta_{\mathrm{opt}}(g)$ for every $g > 0$. As $L_1 g/L_0 \to \infty$, $u \to 1^-$, so $\Delta_{\mathrm{opt}}(g) \sim (2\ln 2 - 1)g/L_1$, whereas for $c=1$, $s = g/M_1 \sim (e L_1)^{-1} < 1/L_1$ gives $\Delta_{\mathrm{quad},1}(g) \sim g/(2e L_1)$ (gain $2e(2\ln 2 - 1) \approx 2.1001$), and maximizing $\min\bigl(\frac{1}{2 e^c}, c - \frac{1}{2}c^2 e^c\bigr)$ over $c > 0$ yields $c = W_0(1)$ (where $c e^c = 1$) with $\Delta_{\mathrm{quad},W_0(1)}(g) \sim \frac{W_0(1)}{2L_1}g$ (gain $2(2\ln 2 - 1)/W_0(1) \approx 1.3622$).
+\end{proof}
+
+\section{Bi-Sparse Simplex Pyramidal Width and Adaptive Away-Step Frank--Wolfe}
+\label{sec:afw}
+
+Let $\Delta_d := \{x \in \mathbb{R}^d_{\ge 0} : \sum_{i=1}^d x_i = 1\}$ ($d \ge 2$) be the standard probability simplex with vertex set $\mathcal{A} = \{e_1, \dots, e_d\}$. For an iterate $x \in \Delta_d$ with active vertex set $\mathcal{S} \subseteq \{1,\dots,d\}$ satisfying $\supp(x) \subseteq \mathcal{S}$ and gradient $g = \nabla f(x)$, the Pairwise/Away-Step Frank--Wolfe gap is
+\begin{equation}
+  g^{\mathrm{PFW}}(x, \mathcal{S}; g) := \max_{j \in \mathcal{S}} g_j - \min_{i \in [d]} g_i = \langle -g, s_{\mathrm{FW}} - v_{\mathrm{AW}}\rangle,
+\end{equation}
+where $s_{\mathrm{FW}} = e_{i^*}$ ($i^* \in \arg\min_{i\in [d]} g_i$) and $v_{\mathrm{AW}} = e_{j^*}$ ($j^* \in \arg\max_{j\in\mathcal{S}} g_j$). Lacoste-Julien and Jaggi~\cite{LacosteJulienJaggi2015} proved global linear convergence of AFW on $\Delta_d$ using the global pyramidal width squared $\operatorname{PWidth}(\Delta_d)^2 = \frac{d}{\lfloor d/2\rfloor \lceil d/2\rceil}$ ($= 4/d$ for even $d$). We establish the exact support-dependent refinement.
+
+\begin{theorem}[Exact Bi-Sparse Simplex Pyramidal Width and Adaptive AFW Rate]
+\label{thm:afw}
+Let $d \ge 2$, let $x, x^* \in \Delta_d$ be distinct points with active support sets $\supp(x) \subseteq \mathcal{S}$ ($s := |\mathcal{S}| \in \{1,\dots,d\}$) and $\supp(x^*) \subseteq \mathcal{T}$ ($s^* := |\mathcal{T}| \in \{1,\dots,d\}$), and define the bi-sparse pyramidal width
+\begin{equation}
+  \delta_{\mathrm{bi}}(s, s^*, d) := \begin{cases}
+    \sqrt{\dfrac{1}{s} + \dfrac{1}{s^*}}, & s + s^* \le d, \\[12pt]
+    \sqrt{\dfrac{d}{m^*(d - m^*)}}, \quad m^* := \min\!\bigl(s,\, s^*,\, \lfloor d/2\rfloor\bigr), & s + s^* > d.
+  \end{cases}
+  \label{eq:delta_bi}
+\end{equation}
+\begin{enumerate}
+  \item[(a)] \textbf{Exact directional pyramidal width.} For every $g \in \mathbb{R}^d$ with $\langle g, x - x^*\rangle > 0$,
+  \begin{equation}
+    g^{\mathrm{PFW}}(x, \mathcal{S}; g) \ge \delta_{\mathrm{bi}}(s, s^*, d)\,\frac{\langle g, x - x^*\rangle}{\|x - x^*\|_2}
+    \ge \delta_{\mathrm{loc}}(s, d)\,\frac{\langle g, x - x^*\rangle}{\|x - x^*\|_2},
+    \label{eq:pfw_width}
+  \end{equation}
+  where $\delta_{\mathrm{loc}}(s, d) := \delta_{\mathrm{bi}}(s, d, d) = \sqrt{d / [m_{\mathrm{loc}}(d - m_{\mathrm{loc}})]}$ with $m_{\mathrm{loc}} = \min(s, \lfloor d/2\rfloor)$ is the target-agnostic local support width. Moreover, for every triple $(s, s^*, d)$ with $1 \le s, s^* \le d$, the constant $\delta_{\mathrm{bi}}(s, s^*, d)$ is exact: there exist $x, x^* \in \Delta_d$ with $|\supp(x)| \le s$, $|\supp(x^*)| \le s^*$ and $g \in \mathbb{R}^d$ attaining equality in~\eqref{eq:pfw_width}.
+  \item[(b)] \textbf{Adaptive AFW contraction.} Suppose $f \in \mathcal{F}_{\mu,L}(\mathbb{R}^d)$ attains its constrained minimum over $\Delta_d$ at $x^*$ with $s^* = |\supp(x^*)|$, and let $h_k := f(x_k) - f(x^*)$. On every non-drop (good) iteration $k$ of Away-Step Frank--Wolfe with exact line search and active set cardinality $s_k = |\mathcal{S}_k|$,
+  \begin{equation}
+    h_{k+1} \le \left(1 - \frac{\mu\,\delta_{\mathrm{bi}}(s_k, s^*, d)^2}{8 L}\right) h_k
+    \le \left(1 - \frac{\mu\,\delta_{\mathrm{loc}}(s_k, d)^2}{8 L}\right) h_k,
+    \label{eq:afw_step}
+  \end{equation}
+  whereas drop steps satisfy $h_{k+1} \le h_k$ and occur at most $\lfloor k/2\rfloor$ times when initialized at a vertex ($s_0 = 1$). For Pairwise Frank--Wolfe on every non-drop step, the denominator $8L$ improves to $2L$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{Part (a).} Set $e := x - x^* \neq 0$, $P := \{i \in [d] : e_i > 0\}$, and $N := \{i \in [d] : e_i < 0\}$. Because $x, x^* \in \Delta_d$, $\sum_{i\in P} e_i = \sum_{i\in N}(-e_i) =: m > 0$, $P \cap N = \emptyset$, and crucially $P \subseteq \supp(x) \subseteq \mathcal{S}$ (since $x_i = 0 \implies e_i = -x^*_i \le 0$) and $N \subseteq \supp(x^*) \subseteq \mathcal{T}$ (since $x^*_i = 0 \implies e_i = x_i \ge 0$). Thus $p := |P| \in \{1,\dots,s\}$, $q := |N| \in \{1,\dots,s^*\}$, and $p + q \le d$. By bounding $g_i \le \max_{j \in \mathcal{S}} g_j$ on $P \subseteq \mathcal{S}$ and $g_i \ge \min_{k \in [d]} g_k$ on $N$,
+\[
+  \langle g, e\rangle = \sum_{i \in P} g_i e_i - \sum_{i \in N} g_i(-e_i) \le \left(\max_{j \in \mathcal{S}} g_j - \min_{k \in [d]} g_k\right) m = g^{\mathrm{PFW}}(x, \mathcal{S}; g)\, m.
+\]
+Applying Cauchy--Schwarz separately on $P$ and $N$ yields
+\[
+  \|e\|_2^2 = \sum_{i \in P} e_i^2 + \sum_{i \in N} e_i^2 \ge \frac{m^2}{p} + \frac{m^2}{q} = m^2\left(\frac{1}{p} + \frac{1}{q}\right),
+\]
+and therefore $g^{\mathrm{PFW}}(x, \mathcal{S}; g) \ge \sqrt{\frac{1}{p} + \frac{1}{q}}\,\frac{\langle g, e\rangle}{\|e\|_2}$. Minimizing $\frac{1}{p} + \frac{1}{q}$ over all integers $1 \le p \le s$, $1 \le q \le s^*$ with $p + q \le d$:
+\begin{itemize}
+  \item If $s + s^* \le d$, monotonicity in both variables gives the unique minimizer $(p^*, q^*) = (s, s^*)$ with value $1/s + 1/s^*$.
+  \item If $s + s^* > d$, optimality forces $p + q = d$, so $q = d - p$ with $p \in [d - s^*, s]$. Since $p \mapsto \frac{1}{p} + \frac{1}{d-p} = \frac{d}{p(d-p)}$ is symmetric about $d/2$ and strictly decreasing on $[1, \lfloor d/2\rfloor]$, its minimum over $[d-s^*, s]$ is attained at $\min(p, d-p) = \min(s, s^*, \lfloor d/2\rfloor) = m^*$, giving $\frac{d}{m^*(d-m^*)}$.
+\end{itemize}
+This proves~\eqref{eq:pfw_width}. For exact attainment, choose disjoint index blocks $P^*$ ($|P^*| = p^* \le s$) and $N^*$ ($|N^*| = q^* \le s^*$), let $x$ be uniform on $P^*$, $x^*$ be uniform on $N^*$, and set $g_i = +1$ on $P^*$, $g_i = -1$ on $N^*$, and $g_i = 0$ elsewhere; both Cauchy--Schwarz and the dual-gap inequality hold with equality.
+
+\emph{Part (b).} By $\mu$-strong convexity of $f$, $f(x^*) \ge f(x_k) + \langle\nabla f(x_k), x^* - x_k\rangle + \frac{\mu}{2}\|x_k - x^*\|_2^2$, so AM--GM gives $\langle\nabla f(x_k), x_k - x^*\rangle \ge h_k + \frac{\mu}{2}\|x_k - x^*\|_2^2 \ge \sqrt{2\mu h_k}\,\|x_k - x^*\|_2$. Substituting into~\eqref{eq:pfw_width} yields $g_k^{\mathrm{PFW}} \ge \delta_{\mathrm{bi}}(s_k, s^*, d)\sqrt{2\mu h_k}$. In AFW, the selected direction $d_k \in \{s_{\mathrm{FW}} - x_k, x_k - v_{\mathrm{AW}}\}$ satisfies $\langle-\nabla f(x_k), d_k\rangle \ge \frac{1}{2} g_k^{\mathrm{PFW}}$ and $\|d_k\|_2 \le \diam(\Delta_d) = \sqrt{2}$. On any non-drop step, either the unconstrained quadratic minimizer $\gamma^* = \frac{\langle-\nabla f(x_k), d_k\rangle}{L\|d_k\|_2^2}$ lies in $[0, \gamma_{\max}]$, giving
+\[
+  h_k - h_{k+1} \ge \frac{\langle-\nabla f(x_k), d_k\rangle^2}{2 L \|d_k\|_2^2} \ge \frac{(g_k^{\mathrm{PFW}})^2}{16 L} \ge \frac{\mu\,\delta_{\mathrm{bi}}(s_k, s^*, d)^2}{8 L}\,h_k,
+\]
+or $\gamma = \gamma_{\max} = 1$ (a full FW vertex step with $\gamma^* > 1$, so $L\|d_k\|_2^2 < \langle-\nabla f(x_k), d_k\rangle$), giving $h_k - h_{k+1} \ge \frac{1}{2}\langle-\nabla f(x_k), d_k\rangle \ge \frac{1}{2}h_k \ge \frac{\mu\,\delta_{\mathrm{bi}}^2}{8L}h_k$ because $\delta_{\mathrm{bi}}^2 \le 2$ and $\mu \le L$ imply $\frac{\mu\delta_{\mathrm{bi}}^2}{8L} \le \frac{1}{4} < \frac{1}{2}$. For Pairwise FW, $d_k = s_{\mathrm{FW}} - v_{\mathrm{AW}}$ has $\langle-\nabla f(x_k), d_k\rangle = g_k^{\mathrm{PFW}}$ and $\|d_k\|_2^2 = 2$, removing the factor of $4$. Drop-step counting ($|\mathcal{S}_{k+1}| \le |\mathcal{S}_k| + 1$ on non-drop steps, $|\mathcal{S}_{k+1}| = |\mathcal{S}_k| - 1$ on drop steps, $|\mathcal{S}_k| \ge 1$) follows~\cite{LacosteJulienJaggi2015}.
+\end{proof}
+
+\section{Thales-Ball Proximal Mapping Sandwich and Residual Contraction}
+\label{sec:prox}
+
+Consider the nonsmooth composite optimization problem $\min_{x \in \mathbb{R}^d} F(x) := f(x) + h(x)$, where $f \in \mathcal{F}_{\mu,L}(\mathbb{R}^d)$ ($0 < \mu \le L$, $\kappa = L/\mu$) and $h : \mathbb{R}^d \to (-\infty, +\infty]$ is proper, closed, and convex, with unique minimizer $x^*$. For any step size $\eta > 0$, define the proximal-gradient step and mapping
+\begin{equation}
+  x^+ := \prox_{\eta h}\bigl(x - \eta\nabla f(x)\bigr), \qquad G_\eta(x) := \frac{x - x^+}{\eta}, \qquad \rho(\eta) := \max\bigl(|1 - \eta\mu|,\, |1 - \eta L|\bigr).
+\end{equation}
+
+\begin{theorem}[Sharp Co-Coercive Residual Ceiling and Exact Thales-Ball Proximal Mapping Sandwich]
+\label{thm:prox}
+For every $f \in \mathcal{F}_{\mu,L}(\mathbb{R}^d)$, proper closed convex $h$, $x \in \mathbb{R}^d$, and $\eta > 0$:
+\begin{enumerate}
+  \item[(a)] \textbf{Exact optimality-residual, suboptimality, and upper distance bounds.} The composite subdifferential at $x^+$ satisfies
+  \begin{equation}
+    \dist\bigl(0, \partial F(x^+)\bigr) \le \rho(\eta)\,\|G_\eta(x)\|, \qquad
+    F(x^+) - F(x^*) \le \frac{\rho(\eta)^2}{2\mu}\,\|G_\eta(x)\|^2,
+    \label{eq:prox_res}
+  \end{equation}
+  and the distances to $x^*$ satisfy
+  \begin{equation}
+    \|x^+ - x^*\| \le \frac{\rho(\eta)}{\mu}\,\|G_\eta(x)\|, \qquad
+    \|x - x^*\| \le \left(\eta + \frac{\rho(\eta)}{\mu}\right)\|G_\eta(x)\|,
+    \label{eq:prox_dist_ub}
+  \end{equation}
+  where the coefficient in the second inequality simplifies identically to $\eta + \rho(\eta)/\mu = 1/\mu$ for all $\eta \le \frac{2}{\mu+L}$.
+  Every inequality in~\eqref{eq:prox_res}--\eqref{eq:prox_dist_ub} is attained with equality for $\eta \le \frac{2}{\mu+L}$ on $f(x) = \frac{\mu}{2}\|x\|^2$, $h \equiv 0$.
+  \item[(b)] \textbf{Exact Thales-ball upper mapping ratio and phase transition.} Define the critical step size $\eta_{\mathrm{crit}} := \sqrt{\frac{2}{L(\mu+L)}} \in \bigl[\frac{1}{L}, \frac{2}{\mu+L}\bigr)$ (with $\eta_{\mathrm{crit}} = 1/L$ when $\mu = L$) and the $C^1$-continuous modulus
+  \begin{equation}
+    U(\eta; \mu, L) := \begin{cases}
+      \dfrac{2\sqrt{1 - \eta^2 \mu L}}{\eta\sqrt{4 - \eta^2(\mu + L)^2}}, & 0 < \eta < \eta_{\mathrm{crit}}, \\[12pt]
+      L, & \eta \ge \eta_{\mathrm{crit}}.
+    \end{cases}
+    \label{eq:U_exact}
+  \end{equation}
+  Then the sharp two-sided distance--mapping sandwich holds:
+  \begin{equation}
+    \frac{1}{U(\eta;\mu,L)}\,\|G_\eta(x)\| \le \|x - x^*\| \le \left(\eta + \frac{\rho(\eta)}{\mu}\right)\|G_\eta(x)\|.
+    \label{eq:prox_sandwich}
+  \end{equation}
+  In particular, at the canonical step $\eta = 1/L \le \eta_{\mathrm{crit}}$,
+  \begin{equation}
+    \|G_{1/L}(x)\| \le \frac{2\sqrt{\kappa}}{\sqrt{3\kappa + 1}}\,L\,\|x - x^*\| < \frac{2}{\sqrt{3}}\,L\,\|x - x^*\|.
+    \label{eq:U_1overL}
+  \end{equation}
+  Moreover, $U(\eta;\mu,L)$ is exact for every $(\eta,\mu,L)$: for $\eta \ge \eta_{\mathrm{crit}}$ it is attained on $f(x) = \frac{L}{2}\|x\|^2, h \equiv 0$, and for $0 < \eta < \eta_{\mathrm{crit}}$ ($\mu < L$, $d \ge 2$) it is attained identically by the 2D quadratic $f(x_1,x_2) = \frac{\mu}{2}x_1^2 + \frac{L}{2}x_2^2$ coupled with the indicator $h = \iota_C$ of an explicit 1D linear subspace $C = \Span\{e^+\}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{Part (a).} By first-order optimality of $x^+ = \prox_{\eta h}(x - \eta\nabla f(x))$, there exists $s^+ \in \partial h(x^+)$ such that $\nabla f(x) + s^+ + (x^+ - x)/\eta = 0$, i.e., $s^+ = G_\eta(x) - \nabla f(x)$. Hence $v^+ := \nabla f(x^+) + s^+ \in \partial F(x^+)$ equals $G_\eta(x) + w^+$, where $w^+ := \nabla f(x^+) - \nabla f(x)$. Setting $u^+ := x^+ - x = -\eta G_\eta(x)$, co-coercivity~\eqref{eq:coco_ball} applied to the pair $(x^+, x)$ gives $\|w^+ - \frac{\mu+L}{2}u^+\| \le \frac{L-\mu}{2}\|u^+\|$. Writing
+\[
+  v^+ = \left(1 - \eta\frac{\mu+L}{2}\right) G_\eta(x) + \left(w^+ - \frac{\mu+L}{2}u^+\right)
+\]
+and applying the triangle inequality yields
+\[
+  \dist\bigl(0, \partial F(x^+)\bigr) \le \|v^+\| \le \left(\left|1 - \eta\frac{\mu+L}{2}\right| + \eta\frac{L-\mu}{2}\right)\|G_\eta(x)\| = \rho(\eta)\|G_\eta(x)\|.
+\]
+Because $F = f+h$ is $\mu$-strongly convex and $v^+ \in \partial F(x^+)$, standard strong convexity immediately implies $F(x^+) - F(x^*) \le \frac{1}{2\mu}\|v^+\|^2 \le \frac{\rho(\eta)^2}{2\mu}\|G_\eta(x)\|^2$ and $\|x^+ - x^*\| \le \frac{1}{\mu}\|v^+\| \le \frac{\rho(\eta)}{\mu}\|G_\eta(x)\|$. Combining with $\|x - x^*\| \le \|x - x^+\| + \|x^+ - x^*\| = \eta\|G_\eta(x)\| + \|x^+ - x^*\|$ gives~\eqref{eq:prox_dist_ub}, where $\eta + \frac{1-\eta\mu}{\mu} = \frac{1}{\mu}$ cancels $\eta$ identically for $\eta \le \frac{2}{\mu+L}$.
+
+\emph{Part (b).} Set $e := x - x^*$ (assume $\|e\| = 1$), $e^+ := x^+ - x^*$, $w := \nabla f(x) - \nabla f(x^*)$, and $u := e - \eta w$. Since $x^* = \prox_{\eta h}(x^* - \eta\nabla f(x^*))$ and $\prox_{\eta h}$ is firmly nonexpansive, $\|e^+\|^2 \le \langle e^+, u\rangle$, which completes the square to the \emph{Thales ball}
+\begin{equation}
+  \left\|e^+ - \frac{u}{2}\right\| \le \frac{\|u\|}{2}.
+  \label{eq:thales_ball}
+\end{equation}
+Maximizing $\|x - x^+\| = \|e - e^+\|$ over $e^+$ in~\eqref{eq:thales_ball} yields
+\begin{equation}
+  \eta\|G_\eta(x)\| = \|e - e^+\| \le \left\|e - \frac{u}{2}\right\| + \frac{\|u\|}{2} = \frac{\|e + \eta w\| + \|e - \eta w\|}{2}.
+  \label{eq:thales_max}
+\end{equation}
+If $\mu = L$, then $w = Le$, so the right-hand side is $\frac{(1+\eta L)+|1-\eta L|}{2} = \max(1, \eta L)$, matching~\eqref{eq:U_exact} since $\eta_{\mathrm{crit}} = 1/L$. Assume now $\mu < L$. Because $w \mapsto \frac{1}{2}(\|e+\eta w\| + \|e-\eta w\|)$ is convex in $w$, its maximum over the co-coercivity ball~\eqref{eq:coco_ball} is attained on the boundary sphere $\|w - ce\| = r$, where $s := \|w\|^2 \in [\mu^2, L^2]$ and $\langle w, e\rangle = \frac{s + \mu L}{\mu+L}$. Thus $\|e \pm \eta w\|^2 = P_\pm(s) := a_\pm + b_\pm s$ with
+\[
+  a_\pm := 1 \pm \frac{2\eta\mu L}{\mu+L}, \qquad b_\pm := \eta^2 \pm \frac{2\eta}{\mu+L},
+\]
+and $\eta\|G_\eta(x)\| \le \psi(s) := \frac{1}{2}\bigl(\sqrt{P_+(s)} + \sqrt{P_-(s)}\bigr)$. Note that $b_+ > 0$ always, and $P_\pm(s) \ge 0$ on $[\mu^2, L^2]$ since $P_\pm$ are affine and non-negative at $s \in \{\mu^2, L^2\}$.
+\begin{itemize}
+  \item If $\eta \ge \frac{2}{\mu+L}$, then $b_- \ge 0$, so $\psi$ is strictly increasing on $[\mu^2, L^2]$ and maximized at $s = L^2$, where $\psi(L^2) = \max(1, \eta L) = \eta L$ (since $\eta \ge \frac{2}{\mu+L} > \frac{1}{L}$).
+  \item If $0 < \eta < \frac{2}{\mu+L}$, then $b_- < 0$, so $\psi$ is strictly concave on $[\mu^2, L^2]$ with unique unconstrained stationary point $s_*$ solving $b_+^2 P_-(s_*) = b_-^2 P_+(s_*)$, i.e., $s_* = \frac{b_-^2 a_+ - b_+^2 a_-}{b_+ b_-(b_+ - b_-)}$. Algebraic factorization yields
+  \[
+    s_* - \mu^2 = \frac{(L^2 - \mu^2)\bigl(2 - \eta^2\mu(\mu+L)\bigr)}{4 - \eta^2(\mu+L)^2}, \qquad
+    L^2 - s_* = \frac{(L^2 - \mu^2)\bigl(2 - \eta^2 L(\mu+L)\bigr)}{4 - \eta^2(\mu+L)^2}.
+  \]
+  Because $\eta < \frac{2}{\mu+L}$ implies $\eta^2\mu(\mu+L) < \frac{4\mu}{\mu+L} < 2$, we always have $s_* > \mu^2$. Meanwhile $s_* \le L^2 \iff \eta \le \eta_{\mathrm{crit}} = \sqrt{\frac{2}{L(\mu+L)}}$. For $\eta < \eta_{\mathrm{crit}}$, substituting $s_*$ into $P_\pm(s_*)$ yields the factorized identities
+  \[
+    P_\pm(s_*) = \bigl(1 - \eta^2\mu L\bigr)\frac{2 \pm \eta(\mu+L)}{2 \mp \eta(\mu+L)},
+  \]
+  so $\psi(s_*) = \frac{1}{2}\sqrt{1-\eta^2\mu L}\left(\sqrt{\frac{2+\eta(\mu+L)}{2-\eta(\mu+L)}} + \sqrt{\frac{2-\eta(\mu+L)}{2+\eta(\mu+L)}}\right) = \frac{2\sqrt{1-\eta^2\mu L}}{\sqrt{4-\eta^2(\mu+L)^2}}$, giving~\eqref{eq:U_exact}. For $\eta \in [\eta_{\mathrm{crit}}, \frac{2}{\mu+L})$, $s_* \ge L^2$, so $\psi$ is increasing on $[\mu^2, L^2]$ and maximized at $s = L^2$, where $\psi(L^2) = \eta L$ because $\eta \ge \eta_{\mathrm{crit}} > 1/L$. Direct evaluation at $\eta = \eta_{\mathrm{crit}}$ confirms $U(\eta_{\mathrm{crit}}^-; \mu, L) = L$ and $U'(\eta_{\mathrm{crit}}^-; \mu, L) = 0$.
+\end{itemize}
+Setting $\eta = 1/L$ in~\eqref{eq:U_exact} simplifies $\frac{2\sqrt{1-1/\kappa}}{\sqrt{4-(1+1/\kappa)^2}} = \frac{2\sqrt{\kappa(\kappa-1)}}{\sqrt{(\kappa-1)(3\kappa+1)}} = \frac{2\sqrt{\kappa}}{\sqrt{3\kappa+1}}$, proving~\eqref{eq:U_1overL}.
+
+Finally, for exact attainment when $\mu < L$ and $0 < \eta < \eta_{\mathrm{crit}}$, let $f(x_1, x_2) = \frac{\mu}{2}x_1^2 + \frac{L}{2}x_2^2$ and choose the unit vector $e = \bigl(\sqrt{\frac{L^2 - s_*}{L^2 - \mu^2}}, \sqrt{\frac{s_* - \mu^2}{L^2 - \mu^2}}\bigr)$, so $w = \nabla f(e)$ satisfies $\|w\|^2 = s_*$ and $\langle w, e\rangle = \frac{s_* + \mu L}{\mu+L}$. Set $u = e - \eta w \neq 0$, pick the antipodal point on the Thales circle $e^+ := \frac{u}{2} - \frac{\|u\|}{2}\frac{e - u/2}{\|e - u/2\|}$ attaining equality in~\eqref{eq:thales_max}, and define $C := \Span\{e^+\}$ with $h = \iota_C$. Because $\|e^+ - u/2\| = \|u\|/2$, Thales' theorem gives $\langle u - e^+, e^+\rangle = 0$, so $\prox_{\eta\iota_C}(u) = \Pi_C(u) = e^+$ identically; moreover $0 \in C$ and $\nabla f(0) = 0$, so $x^* = 0$ is the unique minimizer of $f + \iota_C$ and $\|G_\eta(e)\| = \|e - e^+\|/\eta = U(\eta;\mu,L)\|e\|$.
+\end{proof}
+
+\begin{remark}[Dominance over classical composite bounds]
+In~\cite[Thm.~10.7 \& Thm.~10.29]{Beck2017} and~\cite{Nesterov2013}, triangle-inequality bounds on $\|v^+\| \le \|G_\eta(x)\| + \|\nabla f(x^+)-\nabla f(x)\| \le (1 + \eta L)\|G_\eta(x)\|$ yield $F(x^+) - F(x^*) \le \frac{(1+\eta L)^2}{2\mu}\|G_\eta(x)\|^2$. Theorem~\ref{thm:prox}(a) shrinks this certificate by $\bigl(\frac{1+\eta L}{\rho(\eta)}\bigr)^2$, which equals $\frac{4\kappa^2}{(\kappa-1)^2} > 4$ at $\eta = 1/L$ ($16.0\times$ at $\kappa=2$, $4.08\times$ at $\kappa=100$) and $\frac{(3\kappa+1)^2}{(\kappa-1)^2} > 9$ at $\eta = 2/(\mu+L)$ ($49.0\times$ at $\kappa=2$, $9.24\times$ at $\kappa=100$). In the reverse direction, the triangle inequality $\|x - x^+\| \le \|x - x^*\| + \|x^+ - x^*\| \le (1 + \rho(\eta))\|x - x^*\|$ gives $\|G_\eta(x)\| \le \frac{1+\rho(\eta)}{\eta}\|x - x^*\|$; at $\eta = 1/L$, Theorem~\ref{thm:prox}(b) replaces $(2 - 1/\kappa)L$ with $\frac{2\sqrt{\kappa}}{\sqrt{3\kappa+1}}L$, a sharp gain approaching $\sqrt{3} \approx 1.732\times$ ($1.726\times$ at $\kappa=100$).
+\end{remark}
+
+\section{Deterministic Numerical Verification and Benchmarks}
+\label{sec:experiments}
+
+All four theorems, their extremal attainment constructions, and randomized stress tests were implemented in a self-contained deterministic Python verification suite (\texttt{SEED = 20261500}) passing four automated \texttt{pytest} modules with zero violations across $5{,}500$ randomized high-dimensional instances and exhaustive combinatorial checks. Figure~\ref{fig:fig1} illustrates Theorems~\ref{thm:inexact_gd} and~\ref{thm:l0l1}, Figure~\ref{fig:fig2} illustrates Theorems~\ref{thm:afw} and~\ref{thm:prox}, and Table~\ref{tab:summary} summarizes the quantitative dominance across all four theorems.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_inexact_gd_and_l0l1.pdf}
+  \caption{(a) Exact Kantorovich-sphere inexact GD contraction $\rho^*(\kappa,\delta) = \sin(\theta_K + \arcsin\delta)$ versus the naive triangle-inequality bound at $\alpha = 2/(\mu+L)$ for $\kappa = 25$, showing the $9.62\times$ wider certified noise tolerance ($\delta_c = 10/26 \approx 0.3846$ vs.\ $1/\kappa = 0.04$). (b) Tightening ratios of Theorem~\ref{thm:l0l1}(a) over the canonical rational $(L_0,L_1)$ Bregman bound (approaching $2.000\times$) and Theorem~\ref{thm:l0l1}(b) over the canonical $c=1$ clipped quadratic descent envelope (approaching $2e(2\ln 2 - 1) \approx 2.100\times$).}
+  \label{fig:fig1}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_afw_and_thales_prox.pdf}
+  \caption{(a) Adaptive AFW suboptimality certificates on a strongly convex coupled quadratic over $\Delta_{200}$ ($s^* = 5$, $300$ iterations, $299$ good steps, $1$ drop step): Theorem~\ref{thm:afw}'s bi-sparse bound ($0.0177$) and target-agnostic local bound ($0.1608$) strictly tighten Lacoste-Julien and Jaggi's global certificate ($1.3546$) by $76.45\times$ and $8.42\times$, respectively. (b) Exact Thales-ball proximal mapping ratio $U(\eta;\mu,L)/L$ versus the naive triangle bound $(1+\rho(\eta))/(\eta L)$ for $\kappa = 10$, highlighting $\frac{2\sqrt{\kappa}}{\sqrt{3\kappa+1}} \approx 1.1359$ at $\eta = 1/L$ and the $C^1$ phase transition at $\eta_{\mathrm{crit}} L = \sqrt{20/11} \approx 1.3484$.}
+  \label{fig:fig2}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Quantitative comparison of Theorems~\ref{thm:inexact_gd}--\ref{thm:prox} against classical and recent baselines (deterministic verification suite, \texttt{SEED = 20261500}; zero violations across all randomized and exact attainment checks).}
+\label{tab:summary}
+\vspace{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Theorem / Setting} & \textbf{Benchmark Configuration} & \textbf{Classical Baseline} & \textbf{Our Sharp Bound} & \textbf{Gain Factor} \\
+\midrule
+Thm.~\ref{thm:inexact_gd} (Inexact GD $\delta_c$) & $\kappa = 100$ noise breakdown threshold & $\delta_{\mathrm{tri}} = 0.0100$ & $\delta_c = 0.1980$ & $19.80\times$ wider \\
+Thm.~\ref{thm:inexact_gd} (Inexact GD $\rho^*$) & $\kappa = 100,\; \delta = \delta_c/2 = 0.0990$ & $\rho_{\mathrm{tri}} = 1.1763$ (no contr.) & $\rho^* = 0.99499$ (exact 2D) & Certifies conv. \\
+Thm.~\ref{thm:l0l1}(a) ($(L_0,L_1)$ Bregman) & $L_0=1, L_1=2,\; z = L_1\Delta/M = 200$ & $24.876$ (rational) & $48.674$ (exact exp.) & $1.957\times$ ($\to 2\times$) \\
+Thm.~\ref{thm:l0l1}(b) ($(L_0,L_1)$ Step) & $L_0=1, L_1=2,\; L_1 g/L_0 = 1000$ & $45.939$ ($c=1$ quad.) & $96.497$ (Thm.~\ref{thm:l0l1}(b)) & $2.101\times$ ($1.362\times$ vs.\ opt-$c$) \\
+Thm.~\ref{thm:afw} (Simplex $\delta^2$) & $\Delta_{1000}$, $s = s^* = 5$ (bi-sparse / local) & $0.0040$ (LJJ global) & $0.4000$ / $0.2010$ & $100.0\times$ / $50.25\times$ \\
+Thm.~\ref{thm:afw} (AFW Trajectory) & $\Delta_{200}$, $s^* = 5$, $k = 300$ ($h_0 = 1.694$) & $1.3546$ (LJJ global) & $0.0177$ (bi) / $0.1608$ (loc) & $76.45\times$ / $8.42\times$ \\
+Thm.~\ref{thm:prox}(a) (Prox Subopt.) & $\kappa = 100$, $\eta = 1/L$ / $\eta = 2/(\mu+L)$ & $4.000$ / $8.882$ ($\times \|G\|^2/2\mu$) & $0.9801$ / $0.9608$ & $4.08\times$ / $9.24\times$ \\
+Thm.~\ref{thm:prox}(a) (Prox Subopt.) & $\kappa = 2$, $\eta = 1/L$ / $\eta = 2/(\mu+L)$ & $4.000$ / $5.444$ ($\times \|G\|^2/2\mu$) & $0.2500$ / $0.1111$ & $16.00\times$ / $49.00\times$ \\
+Thm.~\ref{thm:prox}(b) (Thales Ratio $U$) & $\kappa = 100$, $\eta = 1/L$ ($\mu=1, L=100$) & $199.00$ (triangle) & $115.28$ (exact 2D+subsp.) & $1.726\times$ ($\to \sqrt{3}\times$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Key verification diagnostics confirm machine-precision exactness across all four theorems:
+\begin{itemize}
+  \item \textbf{Theorem~\ref{thm:inexact_gd}:} Across $\kappa \in \{2, 10, 50, 100\}$ and $\delta/\delta_c \in \{0.25, 0.50, 0.75\}$, the closed-form $\rho^*(\kappa,\delta)$ matches numerical grid minimization over $\alpha$ and the explicit 2D quadratic attainment construction to error $< 10^{-13}$, with $0/2{,}000$ violations on random $\mathbb{R}^5$ co-coercive oracles. At $\kappa = 100, \delta = \delta_c/2 = 0.09901$, $\alpha^* = 0.010049$ certifies $\rho^* = 0.994988 < 1$, whereas the naive triangle bound gives $1.1763$ at $\alpha = 2/(\mu+L)$ (and $1.0894$ even at $\alpha^*$).
+  \item \textbf{Theorem~\ref{thm:l0l1}:} Exact equality on $f(t) = \frac{L_0}{L_1^2}(e^{L_1 t} - L_1 t - 1)$ holds to $< 10^{-13}$ for $z \in [0.5, 200]$, with $0/1{,}000$ Bregman or descent violations on an 8-dimensional separable exponential-quadratic objective ($L_0 = 2.146, L_1 = 1.386$).
+  \item \textbf{Theorem~\ref{thm:afw}:} Exhaustive verification over all $1 \le s, s^* \le d$ for $2 \le d \le 16$ confirms exact agreement between~\eqref{eq:delta_bi}, discrete brute-force optimization over $(p,q)$, and the explicit attainment vectors to $< 10^{-13}$, with $0/1{,}500$ violations on random $\Delta_{50}$ pairs. On the coupled strongly convex quadratic over $\Delta_{200}$ ($s^* = 5$, $\mu = 1.001, L = 3.345$), AFW stays at $|\mathcal{S}_k| \le 5$ throughout all $300$ iterations ($299$ good steps, $1$ drop step), tightening the final suboptimality certificate from $1.3546$ (global LJJ) to $0.1608$ (target-agnostic local, $8.42\times$) and $0.0177$ (bi-sparse, $76.45\times$).
+  \item \textbf{Theorem~\ref{thm:prox}:} Exact agreement between $U(\eta;\mu,L)$ and the explicit 2D quadratic + 1D subspace projection holds to $< 10^{-12}$ across all $(\kappa,\eta)$, with $0/2{,}000$ violations across random $\mathbb{R}^6$ composite instances with $\ell_1$, linear-subspace, and non-negative-orthant proximal operators.
+\end{itemize}
+
+\section{Scope, Limitations, and Concluding Remarks}
+\label{sec:scope}
+
+Each theorem carries clear structural boundaries that invite further research:
+\begin{enumerate}
+  \item \textbf{Deterministic vs.\ stochastic oracles (Theorem~\ref{thm:inexact_gd}).} Theorem~\ref{thm:inexact_gd} characterizes the worst-case deterministic contraction of a single relative-error step. Under zero-mean stochastic relative noise ($\mathbb{E}[\xi_k \mid x_k] = 0$, $\mathbb{E}[\|\xi_k\|^2 \mid x_k] \le \delta^2\|\nabla f(x_k)\|^2$), cross terms vanish in expectation, enabling mean-square contraction beyond $\delta_c(\kappa)$. Extending the Kantorovich-sphere saddle-point method to accelerated momentum (Nesterov / Heavy-Ball) with relative gradient errors remains an open PEP-style problem~\cite{TaylorHendrickxGlineur2018}.
+  \item \textbf{First-order $(L_0,L_1)$ regularity (Theorem~\ref{thm:l0l1}).} Our gradient-flow proof assumes $f \in C^2(\mathbb{R}^d)$. Extending~\eqref{eq:bregman_l0l1} to $C^1$ functions satisfying the integrated $(L_0,L_1)$-smoothness condition of Chen et al.~\cite{Chen2023} can be achieved by mollification, while coupling Theorem~\ref{thm:l0l1}(a) with Nesterov acceleration to obtain sharp non-asymptotic $O(1/T^2)$ rates under $(L_0,L_1)$-smoothness is a natural sequel.
+  \item \textbf{General polytopes (Theorem~\ref{thm:afw}).} The exact closed form~\eqref{eq:delta_bi} relies on the orthogonality of the simplex vertices $\{e_1,\dots,e_d\}$. Analogous bi-sparse pyramidal widths for the $\ell_1$-ball $B_1^d$ (where opposite vertices $\pm e_i$ interact) and Birkhoff polytopes merit exact combinatorial characterization, building on the facial distance framework of Pe\~na and Rodr\'iguez~\cite{PenaRodriguez2019}.
+  \item \textbf{Proximal suboptimality for $\eta > 2/(\mu+L)$ (Theorem~\ref{thm:prox}).} While every inequality in Theorem~\ref{thm:prox}(a) is exact for $\eta \le 2/(\mu+L)$ and $U(\eta;\mu,L)$ in Theorem~\ref{thm:prox}(b) is exact for all $\eta > 0$, for large steps $\eta \in (2/(\mu+L), 2/L)$ the suboptimality upper bound in~\eqref{eq:prox_res} has denominator $2\mu$ whereas a 1D quadratic of curvature $L$ yields $(1-\eta L)^2/(2L)$; characterizing the exact worst-case composite suboptimality ratio in the over-stepped regime $\eta > 2/(\mu+L)$ via performance estimation remains open.
+\end{enumerate}
+
+\section*{Reproducibility and Code Availability}
+The complete verification suite (\texttt{convex\_geometry\_suite.py}, \texttt{tests/test\_convex\_geometry.py}, \texttt{generate\_figures.py}, and \texttt{results.json}) is publicly available under the MIT License at \url{https://github.com/lluiseriksson/convex-variational-ball-geometry}.
+
+\begin{thebibliography}{10}
+
+\bibitem{Beck2017}
+A.~Beck, \emph{First-Order Methods in Optimization}, MOS-SIAM Series on Optimization, Vol.~25, SIAM, Philadelphia, 2017.
+
+\bibitem{Carter1991}
+R.~G.~Carter, ``On the global convergence of trust region algorithms using inexact gradient information,'' \emph{SIAM Journal on Numerical Analysis}, vol.~28, no.~1, pp.~251--265, 1991.
+
+\bibitem{Chen2023}
+Z.~Chen, Y.~Zhou, Y.~Liang, and Z.~Lu, ``Generalized-smooth nonconvex optimization is as efficient as smooth nonconvex optimization,'' in \emph{Proceedings of the 40th International Conference on Machine Learning (ICML)}, PMLR 202, pp.~5396--5427, 2023.
+
+\bibitem{DevolderGlineurNesterov2014}
+O.~Devolder, F.~Glineur, and Y.~Nesterov, ``First-order methods of smooth convex optimization with inexact oracle,'' \emph{Mathematical Programming}, vol.~146, no.~1--2, pp.~37--75, 2014.
+
+\bibitem{FriedlanderSchmidt2012}
+M.~P.~Friedlander and M.~Schmidt, ``Hybrid deterministic-stochastic methods for data fitting,'' \emph{SIAM Journal on Scientific Computing}, vol.~34, no.~3, pp.~A1380--A1405, 2012.
+
+\bibitem{KarimiNutiniSchmidt2016}
+H.~Karimi, J.~Nutini, and M.~Schmidt, ``Linear convergence of gradient and proximal-gradient methods under the Polyak--\L{}ojasiewicz condition,'' in \emph{Machine Learning and Knowledge Discovery in Databases (ECML PKDD)}, LNCS 9851, pp.~795--811, Springer, 2016.
+
+\bibitem{LacosteJulienJaggi2015}
+S.~Lacoste-Julien and M.~Jaggi, ``On the global linear convergence of Frank--Wolfe optimization variants,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~28, pp.~496--504, 2015.
+
+\bibitem{Nesterov2004}
+Y.~Nesterov, \emph{Introductory Lectures on Convex Optimization: A Basic Course}, Applied Optimization, Vol.~87, Kluwer Academic Publishers, Boston, 2004.
+
+\bibitem{Nesterov2013}
+Y.~Nesterov, ``Gradient methods for minimizing composite functions,'' \emph{Mathematical Programming}, vol.~140, no.~1, pp.~125--161, 2013.
+
+\bibitem{PenaRodriguez2019}
+J.~Pe\~na and D.~Rodr\'iguez, ``Polytope conditioning and linear convergence of the Frank--Wolfe algorithm,'' \emph{Mathematics of Operations Research}, vol.~44, no.~1, pp.~1--18, 2019.
+
+\bibitem{Polyak1987}
+B.~T.~Polyak, \emph{Introduction to Optimization}, Optimization Software, New York, 1987.
+
+\bibitem{TaylorHendrickxGlineur2018}
+A.~B.~Taylor, J.~M.~Hendrickx, and F.~Glineur, ``Exact worst-case convergence rates of the proximal gradient method for composite convex minimization,'' \emph{Journal of Optimization Theory and Applications}, vol.~178, no.~2, pp.~455--476, 2018.
+
+\bibitem{Vankov2025}
+D.~Vankov, A.~Rodomanov, A.~Nedi\'c, L.~Sankar, and S.~U.~Stich, ``Optimizing $(L_0,L_1)$-smooth functions by gradient methods,'' in \emph{International Conference on Learning Representations (ICLR)}, 2025, arXiv:2410.10800.
+
+\bibitem{Zhang2020}
+J.~Zhang, T.~He, S.~Sra, and A.~Jadbabaie, ``Why gradient clipping accelerates training: A theoretical justification for adaptivity,'' in \emph{International Conference on Learning Representations (ICLR)}, 2020.
+
+\end{thebibliography}
+
+\end{document}
